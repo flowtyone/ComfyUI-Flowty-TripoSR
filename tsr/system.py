@@ -48,6 +48,22 @@ class TSR(BaseModule):
 
     cfg: Config
 
+    @staticmethod
+    def _remap_dino_keys(ckpt):
+        new_ckpt = {}
+        for k, v in ckpt.items():
+            nk = (
+                k.replace("image_tokenizer.model.encoder.layer.", "image_tokenizer.model.layers.")
+                .replace("attention.attention.query.", "attention.q_proj.")
+                .replace("attention.attention.key.", "attention.k_proj.")
+                .replace("attention.attention.value.", "attention.v_proj.")
+                .replace("attention.output.dense.", "attention.o_proj.")
+                .replace("intermediate.dense.", "mlp.fc1.")
+                .replace("output.dense.", "mlp.fc2.")
+            )
+            new_ckpt[nk] = v
+        return new_ckpt
+
     @classmethod
     def from_pretrained(
         cls, pretrained_model_name_or_path: str, config_name: str, weight_name: str
@@ -67,17 +83,19 @@ class TSR(BaseModule):
         OmegaConf.resolve(cfg)
         model = cls(cfg)
         ckpt = torch.load(weight_path, map_location="cpu")
+        ckpt = cls._remap_dino_keys(ckpt)
         model.load_state_dict(ckpt)
         return model
 
     @classmethod
     def from_pretrained_custom(
-            cls, weight_path: str, config_path: str
+        cls, weight_path: str, config_path: str
     ):
         cfg = OmegaConf.load(config_path)
         OmegaConf.resolve(cfg)
         model = cls(cfg)
         ckpt = torch.load(weight_path, map_location="cpu")
+        ckpt = cls._remap_dino_keys(ckpt)
         model.load_state_dict(ckpt)
         return model
 
