@@ -1,5 +1,26 @@
 # ComfyUI-Flowty-TripoSR
 
+**Updated for ComfyUI 0.37.1+ & Python 3.12+** *(Ported and debugged with assistance from Gemini)*
+
+**Why revive TripoSR?**
+
+Newer 3D reconstruction models require large amounts of VRAM, rely on modern GPU instructions or C++ compilation, and take minutes to generate a single mesh. TripoSR remains a fast, lightweight alternative that runs in ~15–20 seconds using under 3 GB of VRAM—making it ideal for older or entry-level cards (such as a GTX 1060 6GB). Keep in mind that due to its lower internal resolution and vertex-color output, it works best for stylized/toon characters, simple objects, and quick 3D blockouts rather than complex, photorealistic subjects.
+
+**What changed in this fork:**
+* **Clean Python 3.12+ installation:** Removed strict outdated version pins in `requirements.txt` so it installs cleanly without downgrading ComfyUI packages or building Rust/C++ wheels.
+* **Modern `transformers` support:** Added checkpoint key remapping in `tsr/system.py` so `triposr.ckpt` loads without `state_dict` key mismatch errors.
+* **Native ComfyUI 3D nodes:** Removed the broken legacy `TripoSR Viewer` web widget and updated **TripoSR Sampler** to output `model_3d` (`FILE_3D_OBJ`) directly.
+
+**Updated Workflow:**
+1. **TripoSR Model Loader** (`chunk_size`: `4096` or `2048` for 6GB GPUs) ➔ **TripoSR Sampler**
+2. *(Recommended)* **Load Image** ➔ **Remove Background (BiRefNet)** ➔ connect both `IMAGE` (`reference_image`) and `MASK` (`reference_mask`) into **TripoSR Sampler**
+3. **TripoSR Sampler** (`model_3d`) ➔ **Preview 3D (Advanced)** (`model_3d`) and/or **Save 3D Model** (`mesh`)
+
+<img width="717" height="814" alt="image" src="https://github.com/user-attachments/assets/e171781c-3baf-47a7-8ebb-9304db3a2b3a" />
+
+---
+### Original Documentation (Legacy Setup)
+
 This is a custom node that lets you use TripoSR right from ComfyUI.
 
 [TripoSR](https://github.com/VAST-AI-Research/TripoSR) is a state-of-the-art open-source model for fast feedforward 3D reconstruction from a single image, collaboratively developed by Tripo AI and Stability AI. (TL;DR it creates a 3d model from an image.)
