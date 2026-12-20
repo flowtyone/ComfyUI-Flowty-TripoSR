@@ -1,6 +1,20 @@
 # ComfyUI-Flowty-TripoSR
 
-**Updated for ComfyUI 0.37.1+ & Python 3.12+** *(Ported and debugged with assistance from Gemini)*
+### December 20, 2026. Low-VRAM 512³ Optimization & UI Improvements
+*(Ported and debugged with assistance from Gemini)*
+
+• 512³ Resolution on 6 GB GPUs (~2 GB VRAM): Fixed an out-of-memory bottleneck in mesh extraction (tsr/system.py) by keeping grid coordinates and density accumulation on the CPU while chunking both density and vertex-color GPU queries. Peak VRAM stays around 2 GB, allowing clean 512-resolution meshes in ~30 seconds on a GTX 1060 6 GB.
+
+• Simplified chunk_size (×1024) & Live Updates: Updated TripoSR Model Loader (__init__.py) so chunk_size is entered in multiples of 1024 (default: 32 = 32768, max: 64 = 65536) and updates immediately between runs without restarting ComfyUI.
+
+• Hardware Tip (32 vs. 64): 32 (32K) delivers practically the same ~30-second speed as 64 (64K) while avoiding harmless GPU coil whine (a faint electrical hiss under sustained load) on older cards.
+
+---
+### December 19, 2026. Updated for ComfyUI 0.37.1+ & Python 3.12+ 
+*(Ported and debugged with assistance from Gemini)*
+
+**Credits & Thanks:**
+Huge thanks to Nadav Cohen (flowtyone) for creating the original ComfyUI-Flowty-TripoSR node, and to Stability AI & Tripo AI for open-sourcing TripoSR. None of this would have been possible without their foundational work!
 
 **Why revive TripoSR?**
 
