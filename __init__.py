@@ -26,7 +26,7 @@ class TripoSRModelLoader:
         return {
             "required": {
                 "model": (get_filename_list("checkpoints"),),
-                "chunk_size": ("INT", {"default": 8192, "min": 1, "max": 10000})
+                "chunk_size": ("INT", {"default": 32, "min": 8, "max": 64, "step": 1, "tooltip": "Chunk size from 8K to 64K"})
             }
         }
 
@@ -46,9 +46,9 @@ class TripoSRModelLoader:
                 weight_path=get_full_path("checkpoints", model),
                 config_path=path.join(path.dirname(__file__), "config.yaml")
             )
-            self.initialized_model.renderer.set_chunk_size(chunk_size)
             self.initialized_model.to(device)
 
+        self.initialized_model.renderer.set_chunk_size(chunk_size * 1024)
         return (self.initialized_model,)
 
 
