@@ -200,33 +200,51 @@ class TSR(BaseModule):
     def extract_mesh(self, scene_codes, resolution: int = 256, threshold: float = 25.0):
         self.set_marching_cubes_resolution(resolution)
         meshes = []
+        chunk_size = getattr(self.renderer, "chunk_size", 8192) or 8192
+        grid_verts_cpu = self.isosurface_helper.grid_vertices  # stays on CPU
+
         for scene_code in scene_codes:
+            densities = []
             with torch.no_grad():
-                density = self.renderer.query_triplane(
-                    self.decoder,
-                    scale_tensor(
-                        self.isosurface_helper.grid_vertices.to(scene_codes.device),
+                for i in range(0, grid_verts_cpu.shape[0], chunk_size):
+                    pts = scale_tensor(
+                        grid_verts_cpu[i : i + chunk_size].to(scene_codes.device),
                         self.isosurface_helper.points_range,
                         (-self.renderer.cfg.radius, self.renderer.cfg.radius),
-                    ),
-                    scene_code,
-                )["density_act"]
+                    )
+                    d_chunk = self.renderer.query_triplane(
+                        self.decoder,
+                        pts,
+                        scene_code,
+                    )["density_act"]
+                    densities.append(d_chunk.cpu())
+            density = torch.cat(densities, dim=0)
+            del densities
+            torch.cuda.empty_cache()
+
             v_pos, t_pos_idx = self.isosurface_helper(-(density - threshold))
+            del density
+
             v_pos = scale_tensor(
                 v_pos,
                 self.isosurface_helper.points_range,
                 (-self.renderer.cfg.radius, self.renderer.cfg.radius),
             )
+            colors = []
             with torch.no_grad():
-                color = self.renderer.query_triplane(
-                    self.decoder,
-                    v_pos,
-                    scene_code,
-                )["color"]
+                for i in range(0, v_pos.shape[0], chunk_size):
+                    c_chunk = self.renderer.query_triplane(
+                        self.decoder,
+                        v_pos[i : i + chunk_size].to(scene_codes.device),
+                        scene_code,
+                    )["color"]
+                    colors.append(c_chunk.cpu())
+            color = torch.cat(colors, dim=0)
+
             mesh = trimesh.Trimesh(
                 vertices=v_pos.cpu().numpy(),
                 faces=t_pos_idx.cpu().numpy(),
-                vertex_colors=color.cpu().numpy(),
+                vertex_colors=color.numpy(),
             )
             meshes.append(mesh)
         return meshes
