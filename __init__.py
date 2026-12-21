@@ -2,7 +2,7 @@ import sys
 from os import path
 
 sys.path.insert(0, path.dirname(__file__))
-from folder_paths import get_filename_list, get_full_path, get_save_image_path, get_output_directory
+from folder_paths import get_filename_list, get_full_path, get_save_image_path, get_temp_directory
 from comfy.model_management import get_torch_device
 from tsr.system import TSR
 from PIL import Image
@@ -26,7 +26,7 @@ class TripoSRModelLoader:
         return {
             "required": {
                 "model": (get_filename_list("checkpoints"),),
-                "chunk_size": ("INT", {"default": 8192, "min": 1, "max": 10000})
+                "chunk_size": ("INT", {"default": 32, "min": 8, "max": 64, "step": 1, "tooltip": "Chunk size from 8K to 64K"})
             }
         }
 
@@ -46,9 +46,9 @@ class TripoSRModelLoader:
                 weight_path=get_full_path("checkpoints", model),
                 config_path=path.join(path.dirname(__file__), "config.yaml")
             )
-            self.initialized_model.renderer.set_chunk_size(chunk_size)
             self.initialized_model.to(device)
 
+        self.initialized_model.renderer.set_chunk_size(chunk_size * 1024)
         return (self.initialized_model,)
 
 
@@ -71,11 +71,13 @@ class TripoSRSampler:
             }
         }
 
-    RETURN_TYPES = ("MESH",)
+    RETURN_TYPES = ("FILE_3D_OBJ",)
+    RETURN_NAMES = ("model_3d",)
     FUNCTION = "sample"
     CATEGORY = "Flowty TripoSR"
 
     def sample(self, model, reference_image, geometry_resolution, threshold, reference_mask=None):
+        from comfy_api.latest import Types
         device = get_torch_device()
 
         if not torch.cuda.is_available():
@@ -95,54 +97,28 @@ class TripoSRSampler:
         image = image.convert('RGB')
         scene_codes = model([image], device)
         meshes = model.extract_mesh(scene_codes, resolution=geometry_resolution, threshold=threshold)
-        return ([meshes[0]],)
 
+        single_mesh = meshes[0]
+        single_mesh.apply_transform(np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]]))
 
-class TripoSRViewer:
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "mesh": ("MESH",)
-            }
-        }
+        full_temp_folder, filename, counter, _, _ = get_save_image_path(
+            "TripoSR_temp", get_temp_directory()
+        )
+        file = f"{filename}_{counter:05}_.obj"
+        file_path = path.join(full_temp_folder, file)
+        single_mesh.export(file_path)
 
-    RETURN_TYPES = ()
-    OUTPUT_NODE = True
-    FUNCTION = "display"
-    CATEGORY = "Flowty TripoSR"
-
-    def display(self, mesh):
-        saved = list()
-        full_output_folder, filename, counter, subfolder, filename_prefix = get_save_image_path("meshsave",
-                                                                                                get_output_directory())
-
-        for (batch_number, single_mesh) in enumerate(mesh):
-            filename_with_batch_num = filename.replace("%batch_num%", str(batch_number))
-            file = f"{filename_with_batch_num}_{counter:05}_.obj"
-            single_mesh.apply_transform(np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]]))
-            single_mesh.export(path.join(full_output_folder, file))
-            saved.append({
-                "filename": file,
-                "type": "output",
-                "subfolder": subfolder
-            })
-
-        return {"ui": {"mesh": saved}}
+        return (Types.File3D(file_path),)
 
 
 NODE_CLASS_MAPPINGS = {
     "TripoSRModelLoader": TripoSRModelLoader,
-    "TripoSRSampler": TripoSRSampler,
-    "TripoSRViewer": TripoSRViewer
+    "TripoSRSampler": TripoSRSampler
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
     "TripoSRModelLoader": "TripoSR Model Loader",
-    "TripoSRSampler": "TripoSR Sampler",
-    "TripoSRViewer": "TripoSR Viewer"
+    "TripoSRSampler": "TripoSR Sampler"
 }
 
-WEB_DIRECTORY = "./web"
-
-__all__ = ['NODE_CLASS_MAPPINGS', 'NODE_DISPLAY_NAME_MAPPINGS', 'WEB_DIRECTORY']
+__all__ = ['NODE_CLASS_MAPPINGS', 'NODE_DISPLAY_NAME_MAPPINGS']
