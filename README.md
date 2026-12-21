@@ -9,6 +9,8 @@
 
 • Hardware Tip (32 vs. 64): 32 (32K) delivers practically the same ~30-second speed as 64 (64K) while avoiding harmless GPU coil whine (a faint electrical hiss under sustained load) on older cards.
 
+**Note:** This fork is mainly useful for older GPUs like my GTX 1060, as newer cards can run much better 3D models. I originally revived this node for personal use — with Gemini's help, it only took a couple of days — and decided to share it once it was working well. It is much faster and uses far less VRAM than the original. The most noticeable limitation is TripoSR's internal 64×64 grid (triplane), which stores the model's surface and color data: no matter how high you push the mesh resolution, the vertex colors (textures) are still blurry because they are sampled from that tiny 64×64 grid. Since that is a hard limit of the model itself rather than the ComfyUI node, it isn't something I can fix.
+
 ---
 ### December 19, 2026. Updated for ComfyUI 0.37.1+ & Python 3.12+ 
 *(Ported and debugged with assistance from Gemini)*
